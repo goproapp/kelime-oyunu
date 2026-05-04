@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffd6e8">
+<title>Kelime Oyunu</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    position: fixed;
+    inset: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Helvetica Neue", system-ui, sans-serif;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  body {
+    background: linear-gradient(135deg, #2a2438 0%, #3a2f4a 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .phone {
+    width: 100%;
+    max-width: 430px;
+    height: 100vh;
+    height: 100dvh;
+    background: linear-gradient(160deg, #ffd6e8 0%, #e0d4ff 45%, #c8e7ff 100%);
+    display: flex;
+    flex-direction: column;
+    padding: max(env(safe-area-inset-top), 12px) 14px max(env(safe-area-inset-bottom), 12px) 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  @media (min-width: 500px) {
+    .phone {
+      max-width: 400px;
+      height: 90vh;
+      height: 90dvh;
+      max-height: 900px;
+      border-radius: 40px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    }
+  }
+
+  .header { padding-top: 8px; }
+  .top-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 14px;
+  }
+  .pill {
+    background: rgba(255,255,255,0.75);
+    padding: 8px 14px;
+    border-radius: 20px;
+    box-shadow: 0 2px 6px rgba(180,150,220,0.15);
+    font-size: 13px;
+    font-weight: 700;
+    color: #6b5ca5;
+  }
+  .pill .num { color: #4a3a7a; }
+
+  .prompt-area { text-align: center; }
+  .prompt-label {
+    font-size: 12px;
+    color: #8a7bb8;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 6px;
+  }
+  .turkish-word {
+    font-size: clamp(26px, 7vw, 34px);
+    font-weight: 800;
+    color: #4a3a7a;
+    background: white;
+    padding: 16px 24px;
+    border-radius: 22px;
+    box-shadow: 0 6px 20px rgba(180, 150, 220, 0.25);
+    display: inline-block;
+  }
+
+  .stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 16px 0;
+  }
+
+  .boxes {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 5px;
+    min-height: 60px;
+    margin-bottom: 12px;
+    padding: 0 2px;
+  }
+  .box {
+    width: 40px; height: 52px;
+    flex-shrink: 0;
+    border: 3px dashed #b8a4d4;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.5);
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s, border-color 0.2s, transform 0.2s;
+  }
+  .box.drop-active {
+    background: #fff4d6;
+    border-color: #f5b942;
+    transform: scale(1.08);
+  }
+  .box.filled { border-style: solid; border-color: rgba(0,0,0,0.05); background: transparent; }
+  .box.correct { background: #c8eed4 !important; border: 3px solid #6cc28a !important; }
+  .box.wrong { background: #ffd0d0 !important; border: 3px solid #e88080 !important; }
+  .box.hint-flash { background: #fff4b8 !important; border: 3px solid #f5b942 !important; }
+
+  .feedback {
+    height: 32px;
+    font-size: 20px;
+    font-weight: 800;
+    text-align: center;
+    margin-top: 2px;
+  }
+  .feedback.success { color: #2d8a4f; }
+  .feedback.fail { color: #c84545; }
+  .feedback.info { color: #6b5ca5; }
+
+  .tray {
+    background: rgba(255,255,255,0.55);
+    border-radius: 22px;
+    padding: 14px 12px;
+    margin-top: auto;
+    min-height: 78px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
+    gap: 6px;
+    box-shadow: inset 0 2px 8px rgba(180,150,220,0.15);
+  }
+
+  .tile {
+    width: 40px; height: 52px;
+    border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 800;
+    color: white;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.18), inset 0 -3px 0 rgba(0,0,0,0.12);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.15);
+    cursor: grab;
+    touch-action: none;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .tile:active { cursor: grabbing; }
+  .tile.dragging { opacity: 0.3; }
+
+  .ghost {
+    position: fixed;
+    pointer-events: none;
+    z-index: 1000;
+    transform: translate(-50%, -55%) scale(1.15) rotate(-3deg);
+    box-shadow: 0 12px 24px rgba(0,0,0,0.3);
+    transition: none;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .btn {
+    border: none;
+    padding: 13px 16px;
+    border-radius: 16px;
+    font-size: 15px;
+    font-weight: 800;
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    transition: transform 0.1s, opacity 0.2s;
+    font-family: inherit;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .btn-clear   { background: linear-gradient(135deg, #ffab91 0%, #f48fb1 100%); }
+  .btn-hint    { background: linear-gradient(135deg, #fff59d 0%, #ffcc80 100%); color: #6b5500; text-shadow: none; }
+  .btn-prev    { background: linear-gradient(135deg, #b39ddb 0%, #9fa8da 100%); }
+  .btn-next    { background: linear-gradient(135deg, #f5a3c7 0%, #b39ddb 100%); }
+  .btn-finish  { background: linear-gradient(135deg, #80cbc4 0%, #a5d6a7 100%); }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-10px); }
+    40% { transform: translateX(10px); }
+    60% { transform: translateX(-8px); }
+    80% { transform: translateX(8px); }
+  }
+  .shake { animation: shake 0.5s; }
+
+  @keyframes pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.15); }
+    100% { transform: scale(1); }
+  }
+  .pop { animation: pop 0.4s; }
+
+  .confetti {
+    position: absolute;
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  .end-screen {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, #ffd6e8 0%, #e0d4ff 45%, #c8e7ff 100%);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    text-align: center;
+    z-index: 50;
+  }
+  .end-screen.show { display: flex; }
+  .end-title {
+    font-size: 36px;
+    font-weight: 800;
+    color: #4a3a7a;
+    margin-bottom: 8px;
+  }
+  .end-score {
+    font-size: 80px;
+    font-weight: 800;
+    color: #f48fb1;
+    line-height: 1;
+    margin: 16px 0;
+  }
+  .end-score-total { font-size: 40px; color: #b39ddb; }
+  .end-stats {
+    display: flex;
+    gap: 16px;
+    margin: 20px 0 30px;
+  }
+  .end-stat {
+    background: white;
+    padding: 14px 18px;
+    border-radius: 18px;
+    box-shadow: 0 4px 12px rgba(180,150,220,0.2);
+  }
+  .end-stat-num {
+    font-size: 28px;
+    font-weight: 800;
+  }
+  .end-stat-num.correct { color: #2d8a4f; }
+  .end-stat-num.wrong   { color: #c84545; }
+  .end-stat-num.skip    { color: #8a7bb8; }
+  .end-stat-label { font-size: 12px; color: #6b5ca5; font-weight: 600; }
+  .end-btn {
+    background: linear-gradient(135deg, #f5a3c7 0%, #b39ddb 100%);
+    color: white;
+    border: none;
+    padding: 16px 36px;
+    border-radius: 22px;
+    font-size: 18px;
+    font-weight: 800;
+    box-shadow: 0 6px 16px rgba(180,150,220,0.4);
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .end-btn:active { transform: scale(0.96); }
+  .end-emoji { font-size: 64px; }
+</style>
+</head>
+<body>
+  <div class="phone">
+    <div class="header">
+      <div class="top-row">
+        <span class="pill">Soru <span class="num" id="qnum">1</span>/<span id="qtotal">20</span></span>
+        <span class="pill">Skor <span class="num" id="score">0</span>/100</span>
+      </div>
+      <div class="prompt-area">
+        <div class="prompt-label">Türkçesi</div>
+        <div class="turkish-word" id="turkish">elma</div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="boxes" id="boxes"></div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+
+    <div class="tray" id="tray"></div>
+
+    <div class="controls">
+      <button class="btn btn-clear" id="btn-clear">Temizle</button>
+      <button class="btn btn-hint"  id="btn-hint">İpucu</button>
+      <button class="btn btn-prev"  id="btn-prev">← Geri</button>
+      <button class="btn btn-next"  id="btn-next">İleri →</button>
+    </div>
+
+    <div class="end-screen" id="end-screen">
+      <div class="end-title">Bitti</div>
+      <div class="end-score"><span id="end-score-num">0</span><span class="end-score-total">/100</span></div>
+      <div class="end-stats">
+        <div class="end-stat">
+          <div class="end-stat-num correct" id="end-correct">0</div>
+          <div class="end-stat-label">Doğru</div>
+        </div>
+        <div class="end-stat">
+          <div class="end-stat-num wrong" id="end-wrong">0</div>
+          <div class="end-stat-label">Yanlış</div>
+        </div>
+        <div class="end-stat">
+          <div class="end-stat-num skip" id="end-skip">0</div>
+          <div class="end-stat-label">Atlanan</div>
+        </div>
+      </div>
+      <button class="end-btn" id="end-btn">Yeniden Oyna</button>
+    </div>
+  </div>
+
+<script>
+const WORDS = [
+  ["elma","apple"],["kitap","book"],["su","water"],["okul","school"],
+  ["ev","house"],["araba","car"],["köpek","dog"],["kedi","cat"],
+  ["sandalye","chair"],["masa","table"],["kapı","door"],["pencere","window"],
+  ["kalem","pen"],["telefon","phone"],["ekmek","bread"],["süt","milk"],
+  ["şeker","sugar"],["tuz","salt"],["arkadaş","friend"],["anne","mother"],
+  ["baba","father"],["kız kardeş","sister"],["erkek kardeş","brother"],["mutlu","happy"],
+  ["üzgün","sad"],["büyük","big"],["küçük","small"],["kırmızı","red"],
+  ["mavi","blue"],["yeşil","green"],["sarı","yellow"],["beyaz","white"],
+  ["siyah","black"],["koşmak","run"],["yürümek","walk"],["uyumak","sleep"],
+  ["yemek","eat"],["içmek","drink"],["okumak","read"],["yazmak","write"],
+  ["oynamak","play"],["öğrenmek","learn"],["öğretmen","teacher"],["öğrenci","student"],
+  ["bahçe","garden"],["köprü","bridge"],["nehir","river"],["dağ","mountain"],
+  ["okyanus","ocean"],["orman","forest"],["bulut","cloud"],["ay","moon"],
+  ["güneş","sun"],["yıldız","star"],["deniz","sea"],["ağaç","tree"],
+  ["çiçek","flower"],["yaprak","leaf"],["ateş","fire"],["rüzgar","wind"],
+  ["yağmur","rain"],["kar","snow"],["gökyüzü","sky"],["kuş","bird"],
+  ["balık","fish"],["at","horse"],["koyun","sheep"],["fare","mouse"],
+  ["ayı","bear"],["aslan","lion"],["yılan","snake"],["çorba","soup"],
+  ["meyve","fruit"],["kahve","coffee"],["çay","tea"],["kek","cake"],
+  ["top","ball"],["müzik","music"],["dans","dance"],["ışık","light"],
+  ["sıcak","hot"],["soğuk","cold"],["yıl","year"],["gün","day"],
+  ["gece","night"],["bugün","today"],["şehir","city"],["tren","train"],
+  ["uçak","plane"],["el","hand"],["kafa","head"],["saç","hair"],
+  ["göz","eye"],["ağız","mouth"],["kalp","heart"],["gömlek","shirt"],
+  ["elbise","dress"],["şapka","hat"],["anahtar","key"],["bardak","glass"],
+  ["tabak","plate"],["doktor","doctor"],["isim","name"],["aşk","love"],
+  ["rüya","dream"],["bebek","baby"],["çocuk","child"],["kadın","woman"],
+  ["ayak","foot"],["bacak","leg"],["kol","arm"],["kulak","ear"],
+  ["burun","nose"],["diş","tooth"],["diz","knee"],["parmak","finger"],
+  ["sırt","back"],["karın","belly"],["cilt","skin"],["kemik","bone"],
+  ["beyin","brain"],["dudak","lip"],["çene","chin"],["boyun","neck"],
+  ["göğüs","chest"],["omuz","shoulder"],["yüz","face"],["ses","voice"],
+  ["ördek","duck"],["keçi","goat"],["domuz","pig"],["inek","cow"],
+  ["tavuk","chicken"],["tavşan","rabbit"],["maymun","monkey"],["fil","elephant"],
+  ["zürafa","giraffe"],["zebra","zebra"],["kurbağa","frog"],["arı","bee"],
+  ["karınca","ant"],["örümcek","spider"],["sinek","fly"],["kurt","wolf"],
+  ["tilki","fox"],["baykuş","owl"],["penguen","penguin"],["balina","whale"],
+  ["yengeç","crab"],["ahtapot","octopus"],["deve","camel"],["geyik","deer"],
+  ["kartal","eagle"],["papağan","parrot"],["horoz","rooster"],["kaplan","tiger"],
+  ["et","meat"],["pirinç","rice"],["makarna","pasta"],["pizza","pizza"],
+  ["salata","salad"],["peynir","cheese"],["tereyağı","butter"],["yoğurt","yogurt"],
+  ["bal","honey"],["reçel","jam"],["yumurta","egg"],["kurabiye","cookie"],
+  ["krema","cream"],["meyve suyu","juice"],["gazoz","soda"],["biber","pepper"],
+  ["soğan","onion"],["sarımsak","garlic"],["havuç","carrot"],["patates","potato"],
+  ["domates","tomato"],["mısır","corn"],["fasulye","bean"],["bezelye","pea"],
+  ["muz","banana"],["portakal","orange"],["limon","lemon"],["üzüm","grape"],
+  ["şeftali","peach"],["armut","pear"],["kiraz","cherry"],["kavun","melon"],
+  ["zeytin","olive"],["fındık","nut"],["buz","ice"],["pantolon","pants"],
+  ["etek","skirt"],["ceket","jacket"],["palto","coat"],["kazak","sweater"],
+  ["çorap","socks"],["ayakkabı","shoes"],["bot","boots"],["eldiven","gloves"],
+  ["atkı","scarf"],["kemer","belt"],["kravat","tie"],["kep","cap"],
+  ["yüzük","ring"],["gözlük","glasses"],["çanta","bag"],["cüzdan","wallet"],
+  ["yatak","bed"],["kanepe","sofa"],["lamba","lamp"],["ayna","mirror"],
+  ["halı","carpet"],["perde","curtain"],["yastık","pillow"],["battaniye","blanket"],
+  ["çarşaf","sheet"],["fincan","cup"],["kase","bowl"],["kaşık","spoon"],
+  ["çatal","fork"],["bıçak","knife"],["tencere","pot"],["tava","pan"],
+  ["fırın","oven"],["buzdolabı","fridge"],["lavabo","sink"],["duş","shower"],
+  ["tuvalet","toilet"],["sabun","soap"],["havlu","towel"],["fırça","brush"],
+  ["tarak","comb"],["vazo","vase"],["mum","candle"],["kutu","box"],
+  ["oda","room"],["mutfak","kitchen"],["banyo","bathroom"],["garaj","garage"],
+  ["balkon","balcony"],["çatı","roof"],["duvar","wall"],["zemin","floor"],
+  ["tavan","ceiling"],["merdiven","stairs"],["göl","lake"],["plaj","beach"],
+  ["ada","island"],["çöl","desert"],["vadi","valley"],["tepe","hill"],
+  ["tarla","field"],["çimen","grass"],["çamur","mud"],["kaya","rock"],
+  ["taş","stone"],["kum","sand"],["odun","wood"],["toprak","earth"],
+  ["dünya","world"],["gezegen","planet"],["uzay","space"],["sis","fog"],
+  ["fırtına","storm"],["hava","weather"],["saniye","second"],["dakika","minute"],
+  ["saat","watch"],["hafta","week"],["yarın","tomorrow"],["şimdi","now"],
+  ["geç","late"],["erken","early"],["asla","never"],["daima","always"],
+  ["ilkbahar","spring"],["yaz","summer"],["sonbahar","autumn"],["kış","winter"],
+  ["mevsim","season"],["sabah","morning"],["öğle","noon"],["akşam","evening"],
+  ["pazartesi","monday"],["salı","tuesday"],["perşembe","thursday"],["cuma","friday"],
+  ["cumartesi","saturday"],["pazar","sunday"],["bir","one"],["iki","two"],
+  ["üç","three"],["dört","four"],["beş","five"],["altı","six"],
+  ["yedi","seven"],["sekiz","eight"],["dokuz","nine"],["on","ten"],
+  ["yirmi","twenty"],["yüz","hundred"],["bin","thousand"],["pembe","pink"],
+  ["mor","purple"],["kahverengi","brown"],["gri","gray"],["altın","gold"],
+  ["gümüş","silver"],["park","park"],["cadde","street"],["yol","road"],
+  ["kasaba","town"],["köy","village"],["ülke","country"],["havalimanı","airport"],
+  ["istasyon","station"],["dükkan","shop"],["mağaza","store"],["market","market"],
+  ["banka","bank"],["hastane","hospital"],["kilise","church"],["cami","mosque"],
+  ["müze","museum"],["kütüphane","library"],["otel","hotel"],["ofis","office"],
+  ["fabrika","factory"],["otobüs","bus"],["bisiklet","bike"],["gemi","ship"],
+  ["tekne","boat"],["kamyon","truck"],["taksi","taxi"],["metro","subway"],
+  ["hemşire","nurse"],["pilot","pilot"],["şoför","driver"],["aşçı","chef"],
+  ["çiftçi","farmer"],["fırıncı","baker"],["kasap","butcher"],["sanatçı","artist"],
+  ["şarkıcı","singer"],["yazar","writer"],["oyuncu","actor"],["dansçı","dancer"],
+  ["işçi","worker"],["hakim","judge"],["polis","police"],["asker","soldier"],
+  ["kraliçe","queen"],["kral","king"],["prens","prince"],["kağıt","paper"],
+  ["harita","map"],["hediye","gift"],["oyuncak","toy"],["ip","rope"],
+  ["şişe","bottle"],["kamera","camera"],["radyo","radio"],["pil","battery"],
+  ["kilit","lock"],["zıplamak","jump"],["yüzmek","swim"],["uçmak","fly"],
+  ["tırmanmak","climb"],["çizmek","draw"],["boyamak","paint"],["pişirmek","cook"],
+  ["uyanmak","wake"],["düşünmek","think"],["bilmek","know"],["konuşmak","speak"],
+  ["dinlemek","listen"],["duymak","hear"],["görmek","see"],["bakmak","look"],
+  ["bulmak","find"],["kazanmak","win"],["vermek","give"],["almak","take"],
+  ["satmak","sell"],["ödemek","pay"],["göndermek","send"],["getirmek","bring"],
+  ["taşımak","carry"],["itmek","push"],["çekmek","pull"],["kırmak","break"],
+  ["yapmak","make"],["açmak","open"],["kapatmak","close"],["başlamak","start"],
+  ["durmak","stop"],["bitmek","end"],["bitirmek","finish"],["yardım","help"],
+  ["sevmek","like"],["istemek","want"],["sormak","ask"],["cevap","answer"],
+  ["aramak","call"],["buluşmak","meet"],["ziyaret","visit"],["yaşamak","live"],
+  ["ölmek","die"],["doğmak","born"],["büyümek","grow"],["ağlamak","cry"],
+  ["gülmek","laugh"],["gülümsemek","smile"],["bağırmak","shout"],["öpmek","kiss"],
+  ["sarılmak","hug"],["yakalamak","catch"],["atmak","throw"],["vurmak","hit"],
+  ["binmek","ride"],["sürmek","drive"],["seyahat","travel"],["girmek","enter"],
+  ["ayrılmak","leave"],["varmak","arrive"],["dönmek","return"],["seçmek","choose"],
+  ["inanmak","believe"],["unutmak","forget"],["hatırlamak","remember"],["açıklamak","explain"],
+  ["saymak","count"],["denemek","try"],["kullanmak","use"],["yeni","new"],
+  ["eski","old"],["genç","young"],["hızlı","fast"],["yavaş","slow"],
+  ["kolay","easy"],["zor","hard"],["güzel","nice"],["çirkin","ugly"],
+  ["iyi","good"],["kötü","bad"],["doğru","right"],["yanlış","wrong"],
+  ["sol","left"],["sonraki","next"],["ilk","first"],["son","last"],
+  ["ılık","warm"],["serin","cool"],["ıslak","wet"],["kuru","dry"],
+  ["temiz","clean"],["kirli","dirty"],["boş","empty"],["dolu","full"],
+  ["yakın","near"],["uzak","far"],["yüksek","high"],["alçak","low"],
+  ["uzun","long"],["kısa","short"],["ince","thin"],["şişman","fat"],
+  ["kalın","thick"],["ağır","heavy"],["güçlü","strong"],["zayıf","weak"],
+  ["yumuşak","soft"],["pürüzlü","rough"],["keskin","sharp"],["sessiz","quiet"],
+  ["gürültülü","noisy"],["parlak","bright"],["karanlık","dark"],["komik","funny"],
+  ["ciddi","serious"],["nazik","kind"],["deli","crazy"],["normal","normal"],
+  ["garip","strange"],["ünlü","famous"],["zengin","rich"],["fakir","poor"],
+  ["güvenli","safe"],["korkmuş","afraid"],["cesur","brave"],["utangaç","shy"],
+  ["gururlu","proud"],["kıskanç","jealous"],["kızgın","angry"],["yorgun","tired"],
+  ["sıkılmış","bored"],["heyecanlı","excited"],["hazır","ready"],["meşgul","busy"],
+  ["özgür","free"],["hasta","sick"],["emin","sure"],["yalnız","alone"],
+  ["birlikte","together"],["nefret","hate"],["korku","fear"],["sevinç","joy"],
+  ["umut","hope"],["dilek","wish"],["gerçek","truth"],["yalan","lie"],
+  ["sır","secret"],["söz","promise"],["sebep","reason"],["şans","chance"],
+  ["ödül","prize"],["para","money"],["fiyat","price"],["maliyet","cost"],
+  ["satış","sale"],["güç","power"],["akıl","mind"],["ruh","soul"],
+  ["ölüm","death"],["yaşam","life"],["doğum","birth"],["yaş","age"],
+  ["kelime","word"],["harf","letter"],["sayı","number"],["matematik","math"],
+  ["bilim","science"],["sanat","art"],["renk","color"],["şekil","shape"],
+  ["boyut","size"],["çizgi","line"],["daire","circle"],["kare","square"],
+  ["nokta","point"],["liste","list"],["grup","group"],["takım","team"],
+  ["kulüp","club"],["oğul","son"],["teyze","aunt"],["amca","uncle"],
+  ["kuzen","cousin"],["yeğen","niece"],["büyükanne","grandma"],["büyükbaba","grandpa"],
+  ["koca","husband"],["eş","wife"],["aile","family"],["komşu","neighbor"],
+  ["insan","human"],["adam","man"],["oğlan","boy"],["kız","girl"]
+];
+
+const COLORS = [
+  '#f48fb1','#ce93d8','#9fa8da','#90caf9',
+  '#80deea','#a5d6a7','#fff59d','#ffcc80',
+  '#ffab91','#bcaaa4'
+];
+
+const QUESTION_COUNT = 20;
+const HINT_PENALTY_FACTOR = 0.5;
+
+let session = null;
+let lockInput = false;
+let drag = null;
+
+const $ = id => document.getElementById(id);
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function newSession() {
+  const pool = shuffle(WORDS).slice(0, QUESTION_COUNT);
+  const totalLetters = pool.reduce((s, w) => s + w[1].length, 0);
+  const maxScores = pool.map(w => Math.floor(w[1].length / totalLetters * 100));
+  const diff = 100 - maxScores.reduce((a, b) => a + b, 0);
+  maxScores[maxScores.length - 1] += diff;
+
+  session = {
+    pool,
+    maxScores,
+    states: pool.map((w, i) => ({
+      status: 'pending',
+      earned: 0,
+      hintUsed: false,
+      shuffledLetters: shuffle(w[1].split(''))
+    })),
+    current: 0
+  };
+
+  $('qtotal').textContent = QUESTION_COUNT;
+  $('end-screen').classList.remove('show');
+  showQuestion();
+  updateScore();
+}
+
+function updateScore() {
+  const total = session.states.reduce((s, st) => s + st.earned, 0);
+  $('score').textContent = total;
+}
+
+function showQuestion() {
+  const idx = session.current;
+  const word = session.pool[idx];
+  const state = session.states[idx];
+  const [tr, en] = word;
+
+  $('qnum').textContent = idx + 1;
+  $('turkish').textContent = tr;
+  $('feedback').textContent = '';
+  $('feedback').className = 'feedback';
+
+  const boxes = $('boxes');
+  boxes.innerHTML = '';
+  boxes.classList.remove('shake');
+  for (let i = 0; i < en.length; i++) {
+    const b = document.createElement('div');
+    b.className = 'box';
+    b.dataset.index = i;
+    boxes.appendChild(b);
+  }
+
+  const tray = $('tray');
+  tray.innerHTML = '';
+
+  if (state.status === 'correct') {
+    // Show locked correct answer
+    en.split('').forEach((letter, i) => {
+      const tile = makeTile(letter, i);
+      boxes.children[i].appendChild(tile);
+      boxes.children[i].classList.add('filled', 'correct');
+    });
+    const fb = $('feedback');
+    fb.textContent = state.hintUsed ? `Doğru (ipuçlu: ${state.earned} puan)` : `Doğru: ${state.earned} puan`;
+    fb.className = 'feedback success';
+    lockInput = true;
+  } else {
+    // Pending: place tiles in tray, allow drag
+    state.shuffledLetters.forEach((letter, i) => {
+      const tile = makeTile(letter, i);
+      tray.appendChild(tile);
+      attachDrag(tile);
+    });
+    lockInput = false;
+  }
+
+  updateButtons();
+}
+
+function makeTile(letter, colorIdx) {
+  const tile = document.createElement('div');
+  tile.className = 'tile';
+  tile.textContent = letter.toUpperCase();
+  tile.dataset.letter = letter;
+  tile.style.background = COLORS[colorIdx % COLORS.length];
+  return tile;
+}
+
+function updateButtons() {
+  const idx = session.current;
+  const state = session.states[idx];
+  const isLast = idx === QUESTION_COUNT - 1;
+  const isLocked = state.status === 'correct';
+
+  $('btn-prev').disabled = idx === 0;
+
+  if (isLast) {
+    $('btn-next').textContent = 'Bitir';
+    $('btn-next').className = 'btn btn-finish';
+  } else {
+    $('btn-next').textContent = 'İleri →';
+    $('btn-next').className = 'btn btn-next';
+  }
+
+  $('btn-clear').disabled = isLocked;
+  $('btn-hint').disabled  = isLocked;
+}
+
+function attachDrag(tile) {
+  tile.addEventListener('pointerdown', e => startDrag(e, tile));
+}
+
+function startDrag(e, tile) {
+  if (lockInput) return;
+  e.preventDefault();
+  const rect = tile.getBoundingClientRect();
+  const ghost = tile.cloneNode(true);
+  ghost.classList.add('ghost');
+  ghost.style.width = rect.width + 'px';
+  ghost.style.height = rect.height + 'px';
+  ghost.style.left = e.clientX + 'px';
+  ghost.style.top = e.clientY + 'px';
+  document.body.appendChild(ghost);
+
+  tile.classList.add('dragging');
+  drag = { tile, ghost, startParent: tile.parentNode };
+
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+  document.addEventListener('pointercancel', onUp);
+}
+
+function onMove(e) {
+  if (!drag) return;
+  e.preventDefault();
+  drag.ghost.style.left = e.clientX + 'px';
+  drag.ghost.style.top = e.clientY + 'px';
+
+  document.querySelectorAll('.box').forEach(b => b.classList.remove('drop-active'));
+  const target = elementUnder(e.clientX, e.clientY);
+  const box = target && (target.classList.contains('box') ? target : target.closest('.box'));
+  if (box && !box.classList.contains('filled')) {
+    box.classList.add('drop-active');
+  }
+}
+
+function elementUnder(x, y) {
+  if (!drag) return null;
+  drag.ghost.style.display = 'none';
+  const el = document.elementFromPoint(x, y);
+  drag.ghost.style.display = '';
+  return el;
+}
+
+function onUp(e) {
+  if (!drag) return;
+  document.removeEventListener('pointermove', onMove);
+  document.removeEventListener('pointerup', onUp);
+  document.removeEventListener('pointercancel', onUp);
+
+  const target = elementUnder(e.clientX, e.clientY);
+  document.querySelectorAll('.box').forEach(b => b.classList.remove('drop-active'));
+
+  const { tile, ghost, startParent } = drag;
+  ghost.remove();
+  tile.classList.remove('dragging');
+
+  let dropped = false;
+  if (target) {
+    const box = target.classList.contains('box') ? target : target.closest('.box');
+    const trayEl = target.id === 'tray' ? target : target.closest('#tray');
+
+    if (box && (!box.classList.contains('filled') || box === startParent)) {
+      box.appendChild(tile);
+      box.classList.add('filled');
+      if (startParent.classList.contains('box') && startParent !== box) {
+        startParent.classList.remove('filled');
+      }
+      dropped = true;
+    } else if (trayEl) {
+      trayEl.appendChild(tile);
+      if (startParent.classList.contains('box')) {
+        startParent.classList.remove('filled');
+      }
+      dropped = true;
+    }
+  }
+  if (!dropped) startParent.appendChild(tile);
+
+  drag = null;
+  checkComplete();
+}
+
+function checkComplete() {
+  const boxes = [...document.querySelectorAll('.box')];
+  if (!boxes.every(b => b.classList.contains('filled'))) return;
+
+  const guess = boxes.map(b => b.querySelector('.tile').dataset.letter).join('');
+  const answer = session.pool[session.current][1];
+  const state = session.states[session.current];
+  const fb = $('feedback');
+
+  if (guess === answer) {
+    lockInput = true;
+    state.status = 'correct';
+    const max = session.maxScores[session.current];
+    state.earned = state.hintUsed ? Math.max(1, Math.floor(max * HINT_PENALTY_FACTOR)) : max;
+    boxes.forEach((b, i) => setTimeout(() => b.classList.add('correct', 'pop'), i * 60));
+    fb.textContent = state.hintUsed ? `Doğru! +${state.earned} (ipuçlu)` : `Doğru! +${state.earned}`;
+    fb.className = 'feedback success';
+    confetti();
+    updateScore();
+    updateButtons();
+  } else {
+    lockInput = true;
+    boxes.forEach(b => b.classList.add('wrong'));
+    $('boxes').classList.add('shake');
+    fb.textContent = 'Tekrar dene';
+    fb.className = 'feedback fail';
+    setTimeout(() => {
+      $('boxes').classList.remove('shake');
+      boxes.forEach(b => {
+        const t = b.querySelector('.tile');
+        if (t) $('tray').appendChild(t);
+        b.classList.remove('filled', 'wrong');
+      });
+      fb.textContent = '';
+      fb.className = 'feedback';
+      lockInput = false;
+    }, 800);
+  }
+}
+
+function clearBoxes() {
+  if (lockInput) return;
+  const boxes = [...document.querySelectorAll('.box')];
+  boxes.forEach(b => {
+    const t = b.querySelector('.tile');
+    if (t) $('tray').appendChild(t);
+    b.classList.remove('filled');
+  });
+}
+
+function useHint() {
+  if (lockInput) return;
+  const state = session.states[session.current];
+  if (state.status === 'correct') return;
+
+  const answer = session.pool[session.current][1];
+  const boxes = [...document.querySelectorAll('.box')];
+
+  // Find first position where the box is empty or has wrong letter
+  for (let i = 0; i < answer.length; i++) {
+    const box = boxes[i];
+    const existing = box.querySelector('.tile');
+    if (existing && existing.dataset.letter === answer[i]) continue;
+
+    state.hintUsed = true;
+    const need = answer[i];
+
+    // Push wrong tile back to tray
+    if (existing) {
+      $('tray').appendChild(existing);
+      box.classList.remove('filled');
+    }
+
+    // Find source tile: first try tray, then any wrong-position box
+    let source = [...$('tray').querySelectorAll('.tile')]
+      .find(t => t.dataset.letter === need);
+    if (!source) {
+      for (const b of boxes) {
+        const t = b.querySelector('.tile');
+        if (t && t.dataset.letter === need && b !== box) {
+          source = t;
+          b.classList.remove('filled');
+          break;
+        }
+      }
+    }
+    if (source) {
+      box.appendChild(source);
+      box.classList.add('filled', 'hint-flash');
+      setTimeout(() => box.classList.remove('hint-flash'), 600);
+      checkComplete();
+    }
+    return;
+  }
+}
+
+function goPrev() {
+  if (drag) return;
+  if (session.current === 0) return;
+  session.current--;
+  showQuestion();
+}
+
+function goNext() {
+  if (drag) return;
+  const isLast = session.current === QUESTION_COUNT - 1;
+  if (isLast) {
+    finishGame();
+    return;
+  }
+  session.current++;
+  showQuestion();
+}
+
+function finishGame() {
+  let correct = 0, wrong = 0, skip = 0;
+  session.states.forEach((s, i) => {
+    if (s.status === 'correct') correct++;
+    else if (s.status === 'pending') skip++;
+    // (We don't currently mark 'wrong' separately; treating unanswered as skip)
+  });
+  // For "wrong" stat: treat words where user attempted (any tray interaction) but didn't solve as wrong.
+  // Simpler: count pending as skip; we don't track wrong distinctly.
+  const total = session.states.reduce((s, st) => s + st.earned, 0);
+
+  $('end-score-num').textContent = total;
+  $('end-correct').textContent = correct;
+  $('end-wrong').textContent = 0;
+  $('end-skip').textContent = QUESTION_COUNT - correct;
+  // Hide wrong stat since we don't track separately
+  document.querySelectorAll('.end-stat')[1].style.display = 'none';
+  $('end-screen').classList.add('show');
+}
+
+$('btn-clear').addEventListener('click', clearBoxes);
+$('btn-hint').addEventListener('click', useHint);
+$('btn-prev').addEventListener('click', goPrev);
+$('btn-next').addEventListener('click', goNext);
+$('end-btn').addEventListener('click', newSession);
+
+function confetti() {
+  const phone = document.querySelector('.phone');
+  const colors = ['#f48fb1','#ce93d8','#90caf9','#a5d6a7','#fff59d','#ffab91'];
+  for (let i = 0; i < 24; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.background = colors[i % colors.length];
+    c.style.left = (50 + (Math.random() - 0.5) * 60) + '%';
+    c.style.top = '40%';
+    phone.appendChild(c);
+    const dx = (Math.random() - 0.5) * 400;
+    const dy = -200 - Math.random() * 200;
+    const rot = Math.random() * 720;
+    c.animate([
+      { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+      { transform: `translate(${dx}px, ${dy}px) rotate(${rot}deg)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(${dx*1.2}px, ${dy + 600}px) rotate(${rot*1.5}deg)`, opacity: 0 }
+    ], { duration: 1400, easing: 'cubic-bezier(.2,.6,.4,1)' });
+    setTimeout(() => c.remove(), 1500);
+  }
+}
+
+newSession();
+</script>
+</body>
+</html>
